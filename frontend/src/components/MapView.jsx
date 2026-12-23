@@ -32,7 +32,7 @@ const ICONS = {
 // everything is framed in the part of the map that stays visible.
 const frame = (map, points, maxZoom) => {
   const left = map.getSize().x >= 768 ? 490 : 48
-  map.fitBounds(points, { paddingTopLeft: [left, 48], paddingBottomRight: [48, 48], maxZoom })
+  map.fitBounds(points, { paddingTopLeft: [left, 48], paddingBottomRight: [48, 48], maxZoom, animate: false })
 }
 
 const TITLES = { me: t('You'), pickup: t('Pickup'), destination: t('Destination'), captain: t('Captain') }
@@ -43,6 +43,7 @@ const MapView = ({ me, pickup, destination, captain, vehicleType, route, demand,
   const markers = useRef({})
   const line = useRef(null)
   const pick = useRef(onPick)
+  const touched = useRef(false) // somebody is looking around the map
 
   useEffect(() => {
     pick.current = onPick
@@ -56,12 +57,18 @@ const MapView = ({ me, pickup, destination, captain, vehicleType, route, demand,
     instance.on('click', ({ latlng }) => pick.current?.({ lat: latlng.lat, lng: latlng.wrap().lng }))
     frame(instance, [area], 13)
     map.current = instance
+    const touch = () => { touched.current = true }
+    const element = box.current
+    element.addEventListener('pointerdown', touch)
+    element.addEventListener('wheel', touch, { passive: true })
 
     // The map area changes size when the panel grows
     const observer = new ResizeObserver(() => instance.invalidateSize())
     observer.observe(box.current)
     return () => {
       observer.disconnect()
+      element.removeEventListener('pointerdown', touch)
+      element.removeEventListener('wheel', touch)
       instance.remove()
       markers.current = {}
       line.current = null
@@ -113,6 +120,7 @@ const MapView = ({ me, pickup, destination, captain, vehicleType, route, demand,
   // Move the view only when the trip changes, not on every GPS update,
   // so it never fights with someone who is looking around the map.
   const showAll = () => {
+    touched.current = false
     const points = [pickup, destination, captain].filter(Boolean).map(p => [p.lat, p.lng]).concat(route || [])
     if (!points.length && me) points.push([me.lat, me.lng])
     if (points.length) frame(map.current, points, points.length === 1 ? 15 : 16)
@@ -122,6 +130,12 @@ const MapView = ({ me, pickup, destination, captain, vehicleType, route, demand,
     showAll()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewKey])
+
+  // A captain who drives out of the picture comes back into it
+  useEffect(() => {
+    if (captain && !touched.current && !map.current.getBounds().pad(-0.05).contains(captain)) showAll()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [captain])
 
   // The inner className must never change: Leaflet adds its own classes there,
   // and React would remove them when it writes a new value.
