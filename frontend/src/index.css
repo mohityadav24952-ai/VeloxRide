@@ -1,3 +1,283 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Night: blue hour, with the last rose light on the peaks. Any element can carry data-theme, so a part of the page can stay dark by day. */
+:root, [data-theme='night'] {
+  color-scheme: dark;
+  --page: 9 13 32; --panel: 19 25 53; --mist: 34 42 80; --line: 58 67 112; --fg: 247 241 237; --muted: 172 178 209;
+  --accent: 255 176 154; --tint: 51 38 66; --ok: #3ddc97; --danger: 255 154 143; --danger-soft: 61 26 44;
+  --btn: 250 238 228; --btn-ink: 18 22 48; --btn-hover: 255 255 255;
+  --field-line: #5d6aa0; --field-hint: #929ac4; --notice: #ffd9cc; --title: #fff6ef;
+  --shade: 0.6; --cast: 2 4 16; --edge: 255 255 255; --map: #11173a;
+  --tiles: invert(1) contrast(0.8) brightness(0.8) sepia(0.5) hue-rotate(196deg) saturate(1.5);
+  --sky: linear-gradient(180deg, #070c1f 0%, #171d4b 34%, #4d2f68 54%, #b34d62 68%, #ff8f74 82%, #ffc3a0 100%);
+  --wash: radial-gradient(60% 55% at 82% 30%, rgb(214 92 120 / 0.2), transparent), radial-gradient(55% 60% at 8% 90%, rgb(82 78 200 / 0.24), transparent);
+  --hero: linear-gradient(180deg, #fffaf5 45%, #ffdccb 74%, #ffa893); --hero-warm: #ff8d84; --hero-edge: rgb(255 170 140 / 0.75);
+  --stars: 1; --disc: #fdeee0; --disc-glow: rgb(255 214 196 / 0.3); --disc-x: 84%; --disc-y: 24%; --clouds: 0.16;
+  --hills: url(./assets/land/hills-night.webp); --sky-top: #070c1f;
+  --tar: linear-gradient(#10152f, #080b1d); --tar-foot: #080b1d; --tar-text: #acb2d1; --floor: rgb(255 176 154 / 0.35);
+}
+/* Day: a clear morning, when the rhododendrons (buransh) are in flower */
+[data-theme='day'] {
+  color-scheme: light;
+  --page: 239 243 249; --panel: 255 255 255; --mist: 223 230 242; --line: 199 208 226; --fg: 22 27 58; --muted: 80 88 122;
+  --accent: 166 36 78; --tint: 253 234 239; --ok: #12805c; --danger: 184 36 24; --danger-soft: 255 226 220;
+  --btn: 27 34 74; --btn-ink: 255 255 255; --btn-hover: 44 54 108;
+  --field-line: #7d88ab; --field-hint: #626c93; --notice: #7a1c3b; --title: #161b3a;
+  --shade: 0.14; --cast: 40 52 104; --edge: 255 255 255; --map: #dfe6ef; --tiles: saturate(0.7) brightness(1.03);
+  --sky: linear-gradient(180deg, #58b2ea 0%, #97d2f5 38%, #d3edfa 62%, #fbeee6 82%, #fbe0d4 100%);
+  --wash: radial-gradient(60% 55% at 82% 30%, rgb(236 150 170 / 0.26), transparent), radial-gradient(55% 60% at 8% 90%, rgb(110 160 235 / 0.26), transparent);
+  --hero: linear-gradient(180deg, #161b3a 40%, #3a2a62 85%); --hero-warm: #c22f5e; --hero-edge: rgb(166 36 78 / 0.7);
+  --stars: 0; --disc: #fffdf6; --disc-glow: rgb(255 246 226 / 0.75); --disc-x: 84%; --disc-y: 26%; --clouds: 0.95;
+  --hills: url(./assets/land/hills-day.webp); --sky-top: #58b2ea;
+  --tar: linear-gradient(#69728a, #4d566f); --tar-foot: #3b435b; --tar-text: #e2e6f1; --floor: rgb(255 255 255 / 0.8);
+}
+
+/* Switching: the new light spreads from the button */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: daybreak 0.8s cubic-bezier(0.5, 0, 0.2, 1); }
+@keyframes daybreak { from { clip-path: circle(0 at var(--sun-x) var(--sun-y)); } to { clip-path: circle(150vmax at var(--sun-x) var(--sun-y)); } }
+
+@layer base {
+  html { background: rgb(var(--page)); }
+  #root { overflow-x: clip; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+  body { @apply bg-page font-sans text-fg antialiased; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.01em; }
+  /* Rozha One has one weight, drawn for Hindi and English together. Never thicken it artificially. */
+  h1, h2, .font-display { font-family: 'Rozha One', 'Anek Devanagari Variable', serif; font-synthesis: none; letter-spacing: 0; }
+  :focus-visible { @apply outline outline-[3px] outline-offset-2 outline-fg; }
+}
+
+@layer base {
+  /* Devanagari has marks above and below the line, so it needs more room */
+  :lang(hi) :is(h1, h2, h3) { line-height: 1.25; letter-spacing: 0; }
+}
+
+@layer components {
+  .btn {
+    @apply flex w-full items-center justify-center gap-2 rounded-xl px-4 pb-3 pt-3.5 text-lg font-bold leading-6
+      transition active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-btn text-btn-ink hover:bg-btn-hover;
+    box-shadow: 0 14px 34px -12px rgb(var(--cast) / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+  .btn-quiet { @apply border border-line bg-mist/50 text-fg hover:bg-mist; }
+  .btn-danger { @apply text-danger hover:bg-danger-soft; }
+  .field {
+    @apply w-full rounded-xl border border-[var(--field-line)] bg-page/60 px-3.5 pb-2.5 pt-3 text-lg text-fg placeholder:text-[var(--field-hint)] hover:border-muted focus:border-accent;
+  }
+  /* A pane of glass: light catches the top edge, the shadow falls far below */
+  .card {
+    @apply rounded-3xl border border-line/70;
+    background: linear-gradient(165deg, rgb(var(--panel) / 0.96), rgb(var(--panel) / 0.8));
+    box-shadow: inset 0 1px 0 rgb(var(--edge) / 0.12), 0 30px 60px -30px rgb(var(--cast) / 0.55);
+  }
+  .choice { @apply rounded-lg px-2 pb-1.5 pt-2 font-bold text-muted transition-colors hover:text-fg aria-pressed:bg-btn aria-pressed:text-btn-ink aria-checked:bg-btn aria-checked:text-btn-ink; }
+  .link { @apply font-bold text-accent underline decoration-accent/50 underline-offset-4; }
+}
+
+/* The sky. Hills or a road cover the bottom part. */
+.sky { background: var(--sky); }
+
+/* Headings (Lit.jsx): dim letters, then a headlamp sweeps across and they stay lit */
+.lit { position: relative; }
+.lit-text {
+  --ray: linear-gradient(100deg, #000 40%, rgb(0 0 0 / 0.13) 60%);
+  display: inline-block; padding: 0.12em 0.06em 0.16em 0; margin: -0.12em -0.06em -0.16em 0; color: var(--title);
+  -webkit-mask: var(--ray) 100% 0 / 300% 100% no-repeat; mask: var(--ray) 100% 0 / 300% 100% no-repeat;
+}
+.lit-on .lit-text { animation: lit 1.5s 0.15s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
+@keyframes lit { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+.lit::after { /* the beam */
+  content: ''; position: absolute; top: -12%; bottom: -12%; left: 0; width: 34%; opacity: 0; pointer-events: none;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(255 206 184 / 0.5), transparent); mix-blend-mode: screen;
+}
+.lit-on::after { animation: beam 1.5s 0.15s cubic-bezier(0.5, 0, 0.3, 1); }
+@keyframes beam { 0% { left: -20%; opacity: 0; } 20%, 75% { opacity: 1; } 100% { left: 95%; opacity: 0; } }
+/* The changing headline (Slogans.jsx) */
+.hero-title { font-size: clamp(2.2rem, 11.6vw, 5rem); line-height: 0.98; }
+:lang(hi) .hero-title.hero-title { line-height: 1.2; }
+.slogan { grid-area: 1 / 1; }
+.slogan-off { animation: slogan-off 0.45s ease-in forwards; }
+.slogan-off .lit-text { -webkit-mask: none; mask: none; }
+@keyframes slogan-off { to { opacity: 0; filter: blur(6px); } }
+.lit-glow .lit-text {
+  color: transparent; background-clip: text; -webkit-background-clip: text;
+  background-image: radial-gradient(circle 9rem at var(--mx, -20rem) var(--my, 0), var(--hero-warm), var(--hero-edge) 45%, transparent), var(--hero);
+}
+
+/* Sky, sun or moon, clouds and mountains (Landscape.jsx) */
+.landscape { overflow: hidden; background: var(--sky); }
+/* Its top edge melts into a plain sky above */
+.landscape-soft { -webkit-mask: linear-gradient(transparent, #000 30%); mask: linear-gradient(transparent, #000 30%); }
+.landscape-disc { position: absolute; left: var(--disc-x); top: var(--disc-y); width: clamp(54px, 6.4vw, 92px); aspect-ratio: 1; border-radius: 50%; background: var(--disc); box-shadow: 0 0 50px 14px var(--disc-glow), 0 0 180px 70px var(--disc-glow); }
+.landscape-clouds { position: absolute; inset: -4% -12% 26%; opacity: var(--clouds); background: url(./assets/land/clouds.webp) 50% 40% / cover no-repeat; animation: drift 90s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translateX(-5%); } to { transform: translateX(5%); } }
+.landscape-hills { position: absolute; inset: 0; background: var(--hills) 62% 100% / max(100%, 1080px) auto no-repeat; }
+.hero-landscape { position: absolute; inset: 0 0 auto; height: 74%; --disc-x: 76%; --disc-y: 72%; } /* the same line as in CityMap.jsx */
+.hero-shade { display: none; }
+@media (min-width: 900px) {
+  .hero-title { font-size: min(6.8vw, 14vh, 8.2rem); }
+  .hero-landscape { height: 47%; --disc-x: 84%; --disc-y: 25%; }
+  .hero-shade {
+    display: block; background: linear-gradient(90deg, rgb(var(--page)) 14%, rgb(var(--page) / 0.78) 34%, transparent 56%);
+    -webkit-mask: linear-gradient(transparent 40%, #000 54%); mask: linear-gradient(transparent 40%, #000 54%);
+  }
+}
+
+/* A strip of truck-art slogans across the page */
+.slogans { position: relative; z-index: 1; margin: -30px -2vw; overflow: hidden; background: linear-gradient(90deg, #2b1f4e, #6d2a55 50%, #2b1f4e); color: #ffeee6; transform: rotate(-1.4deg); box-shadow: 0 18px 50px rgb(0 0 0 / calc(var(--shade) * 0.7)); border-block: 1px solid rgb(255 206 190 / 0.35); }
+.slogans-row { display: flex; width: max-content; padding: 0.42em 0 0.36em; font-family: 'Rozha One', serif; font-size: clamp(1.4rem, 2.6vw, 2.1rem); line-height: 1.25; white-space: nowrap; animation: slogans 60s linear infinite; }
+@keyframes slogans { to { transform: translateX(-50%); } }
+
+/* Map */
+.leaflet-container.leaflet-container { font: inherit; background: var(--map); z-index: 0; }
+.leaflet-container .leaflet-bottom .leaflet-control-attribution { font-size: 11px; background: rgb(var(--page) / 0.85); color: rgb(var(--muted)); }
+.map-pickable .leaflet-grab { cursor: crosshair; }
+.map-pin { display: grid; place-items: center; }
+.captain-pin { transition: transform 1s linear; }
+.leaflet-zoom-anim .captain-pin { transition: none; }
+
+/* The showroom: a round, lit floor on a terrace above the valley */
+.showroom-floor { background: var(--tar); }
+.showroom-floor::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / 0.25), transparent 22%), radial-gradient(60% 100% at 50% 40%, var(--floor), transparent); opacity: 0.55; }
+.showroom-disc { position: absolute; left: 50%; bottom: 3%; width: min(96%, 860px); height: 34%; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.5) 48%, rgb(0 0 0 / 0.12) 78%, transparent 79%); box-shadow: inset 0 0 0 2px var(--floor), 0 10px 40px -6px var(--floor); }
+
+/* The captain guide: a phone with the real steps on it */
+.phone { width: 272px; border-radius: 44px; padding: 9px; background: linear-gradient(145deg, #596089, #14182f 30%, #0a0d1f 70%, #474d74); box-shadow: 0 40px 80px -20px rgb(4 6 30 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.phone-screen { position: relative; min-height: 440px; border-radius: 36px; overflow: hidden; background: rgb(var(--panel)); }
+.phone-screen::before { content: ''; position: absolute; left: 50%; top: 10px; width: 76px; height: 21px; translate: -50% 0; border-radius: 20px; background: #05070f; }
+.guide-screen { animation: guide-screen 0.45s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes guide-screen { from { opacity: 0; transform: translateY(18px); } }
+.guide-tap::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 rgb(var(--accent) / 0.8); animation: guide-tap 2s ease-out infinite; }
+@keyframes guide-tap { 70%, 100% { box-shadow: 0 0 0 14px rgb(var(--accent) / 0); } }
+
+/* The captain's vehicle on the map */
+.captain-window { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #fff, #dfe5f3); box-shadow: 0 0 0 3px rgb(var(--accent)), 0 0 0 10px rgb(var(--accent) / 0.22), 0 12px 26px rgb(4 8 30 / 0.45); }
+.leaflet-container .leaflet-marker-pane .captain-window img { width: 54px; height: auto; }
+
+/* The sky just after sunset, always dark */
+.dusk { background: radial-gradient(120% 130% at 100% 110%, #ff9c84 0%, #b84a6b 26%, transparent 62%), linear-gradient(150deg, #0c1133, #2a2160 60%, #57306f); }
+
+.sheet { transition: max-height 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+/* A dashed road line that moves while we look for a captain */
+.road-line {
+  height: 6px;
+  background: repeating-linear-gradient(90deg, rgb(var(--accent)) 0 28px, transparent 28px 48px);
+  animation: road 1s linear infinite;
+}
+@keyframes road { to { background-position-x: -48px; } }
+
+/* A vehicle (VehicleArt.jsx). Positions are shares of the picture's size. */
+.vehicle { position: relative; }
+.vehicle-body { position: absolute; inset: 0; animation: suspension 1.7s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes suspension {
+  0%, 100% { transform: none; }
+  22% { transform: translateY(-0.45%) rotate(-0.12deg); }
+  40% { transform: translateY(0.1%); }
+  63% { transform: translateY(-0.3%) rotate(0.14deg); }
+  80% { transform: translateY(0.12%) rotate(0.04deg); }
+}
+.vehicle-wheels {
+  position: absolute; left: 0; right: 0; 
+  background-size: 100% 800%; animation: roll 0.5s steps(8, jump-none) infinite;
+}
+@keyframes roll { from { background-position-y: 0%; } to { background-position-y: 100%; } }
+.vehicle-shadow {
+  position: absolute; left: 4%; right: 2%; bottom: -1%; height: 20%;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / calc(0.4 + var(--shade) * 0.7)), rgb(0 0 0 / calc(0.15 + var(--shade) * 0.5)) 55%, transparent); transform: rotate(2.5deg);
+}
+.vehicle-beam {
+  position: absolute; left: calc(var(--lamp-x) - 3%); top: calc(var(--lamp-y) - 10.5%); width: 110%; height: 62%; transform-origin: 0 15%; transform: rotate(6deg);
+  background: linear-gradient(90deg, rgb(255 232 170 / 0.62), rgb(255 226 150 / 0.2) 45%, transparent 92%);
+  clip-path: polygon(0 8%, 100% 0, 100% 100%, 0 24%); filter: blur(7px);
+}
+.vehicle-flare {
+  position: absolute; left: var(--lamp-x); top: var(--lamp-y); width: var(--flare); aspect-ratio: 1; translate: -50% -50%; mix-blend-mode: screen;
+  background: radial-gradient(closest-side, #fffbe9 5%, rgb(255 226 150 / 0.75) 13%, rgb(255 200 90 / 0.22) 38%, transparent);
+  animation: flare 1.7s ease-in-out infinite;
+}
+@keyframes flare { 50% { opacity: 0.86; scale: 0.97; } }
+
+/* By day the lamps are off */
+[data-theme='day'] :is(.vehicle-beam, .vehicle-flare) { display: none; }
+[data-theme='day'] .street-lamp span::after { display: none; }
+[data-theme='day'] .street-lamp span { background: #eef4f8; box-shadow: none; }
+
+/* A vehicle parked in front of the hills: used wherever one is chosen or listed */
+.tile { position: relative; flex: none; overflow: hidden; border-radius: 16px; background: var(--hills) 62% 100% / 330% auto no-repeat, var(--sky); }
+.tile::after { content: ''; position: absolute; inset: auto 0 0; height: 24%; background: var(--tar); }
+.tile img { position: absolute; z-index: 1; left: 5%; bottom: 7%; width: 90%; height: 80%; object-fit: contain; object-position: 50% 100%; transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1); filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.35)); }
+:is(label, button, li):hover > .tile img { transform: translateX(5%) scale(1.05); }
+.vehicle-enter { animation: enter 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes enter { from { opacity: 0; transform: translateX(-90px); } }
+
+/* One lamp every five seconds: the post crosses the scene while its light crosses the paint */
+.vehicle-sheen {
+  position: absolute; inset: 0; mask-size: 100% 100%; -webkit-mask-size: 100% 100%; mix-blend-mode: soft-light;
+  background: linear-gradient(100deg, transparent 42%, rgb(255 236 190 / 0.95) 50%, transparent 58%) 0 0 / 300% 100% no-repeat;
+  animation: sheen 5s linear infinite;
+}
+@keyframes sheen { 0%, 30% { background-position-x: 0%; } 70%, 100% { background-position-x: 100%; } }
+.street-lamp { position: absolute; bottom: 90px; left: 0; width: 100%; height: 74%; animation: pass 5s linear infinite; }
+.street-lamp::before {
+  content: ''; position: absolute; left: 0; bottom: 0; width: 5px; height: 100%; border-radius: 4px;
+  background: linear-gradient(#6d8197, #141c2a);
+}
+.street-lamp span {
+  position: absolute; left: -44px; top: 0; width: 48px; height: 7px; border-radius: 6px 2px 0 6px; background: #ffe3a1;
+  box-shadow: 0 0 26px 8px rgb(255 200 100 / 0.55);
+}
+.street-lamp span::after {
+  content: ''; position: absolute; left: -130px; top: 6px; width: 300px; height: 420px;
+  background: linear-gradient(rgb(255 210 120 / 0.2), transparent 85%); clip-path: polygon(44% 0, 58% 0, 100% 100%, 0 100%);
+}
+@keyframes pass { from { transform: translateX(118%); } to { transform: translateX(-18%); } }
+.road-dashes {
+  background: repeating-linear-gradient(90deg, rgb(255 244 236 / 0.85) 0 90px, transparent 90px 170px); transform: skewX(-55deg) scaleX(1.1);
+  animation: dashes 0.42s linear infinite;
+}
+@keyframes dashes { to { background-position-x: -170px; } }
+
+/* The standard map; at night its colours are turned around */
+.leaflet-container .leaflet-bottom .leaflet-control-attribution a { color: rgb(var(--fg)); }
+.leaflet-tile-pane { filter: var(--tiles); }
+.leaflet-container .leaflet-bar { border: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 20px rgb(4 12 30 / 0.16); }
+.leaflet-container .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; color: rgb(var(--fg)); background: rgb(var(--panel)); border-color: rgb(var(--line)); }
+
+.stars { opacity: var(--stars); }
+
+/* The city lights up when the page opens */
+.city { opacity: 0; }
+.city-on { opacity: 1; transition: opacity 1.4s ease-out; }
+
+@layer components {
+  .vehicle-option {
+    @apply relative flex cursor-pointer flex-col rounded-[20px] border border-line bg-panel p-1.5 pb-2.5 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5
+      has-[:checked]:border-accent has-[:checked]:bg-tint has-[:checked]:shadow-[inset_0_0_0_1px_rgb(var(--accent))]
+      has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px];
+  }
+}
+
+/* Cards that lean towards the pointer */
+.stage { perspective: 1100px; }
+.stage-inner { transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.25s ease-out; }
+.stage-card { position: absolute; translate: 0 0 var(--z); }
+
+.range { appearance: none; height: 32px; width: 100%; background: transparent; cursor: pointer; }
+.range::-webkit-slider-runnable-track { height: 8px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--accent)) var(--fill), rgb(var(--line)) var(--fill)); }
+.range::-moz-range-track { height: 8px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--accent)) var(--fill), rgb(var(--line)) var(--fill)); }
+.range::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; border: 6px solid rgb(var(--btn)); background: rgb(var(--accent)); box-shadow: 0 4px 14px rgb(var(--cast) / 0.5); }
+.range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; border: 6px solid rgb(var(--btn)); background: rgb(var(--accent)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .city-on, .stage-inner { transition: none; }
+  .road-line, .road-dashes, .vehicle-body, .vehicle-wheels, .vehicle-flare, .vehicle-sheen, .vehicle-enter, .guide-screen, .guide-tap::after, .slogans-row, .landscape-clouds, .lit::after { animation: none; }
+  .lit-text { animation: none !important; -webkit-mask: none; mask: none; }
+  .street-lamp { display: none; }
+  .captain-pin { transition: none; }
+}

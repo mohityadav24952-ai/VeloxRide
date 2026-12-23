@@ -1,0 +1,66 @@
+# Runs on every push and pull request: website lint and build, and the backend tests
+# twice, on the embedded database and on a real PostgreSQL like Supabase's.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+      - run: npm ci
+      - name: Tests on the embedded database
+        run: npm test
+      - name: Tests on PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for file in test/*.test.js; do
+            name=$(basename "$file" .test.js)
+            psql -h localhost -U postgres -c "CREATE DATABASE test_$name"
+            TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/test_$name" node --test --test-timeout=120000 "$file"
+          done
+      - run: npm audit --omit=dev --audit-level=high

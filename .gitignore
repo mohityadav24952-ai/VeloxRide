@@ -24,3 +24,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local database and settings
+Backend/.data
+.env.*
+!.env.example
+
+# Renders of the 3D models (frontend/tools/vehicles)
+frontend/tools/vehicles/out/
+frontend/tools/vehicles/package*.json

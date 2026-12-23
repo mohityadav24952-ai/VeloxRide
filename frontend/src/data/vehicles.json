@@ -1,0 +1,38 @@
+{
+  "auto": {
+    "width": 1000,
+    "height": 711,
+    "wheelTop": 68.36,
+    "wheelHeight": 31.64,
+    "lampX": 93.97,
+    "lampY": 61.52,
+    "flare": 46
+  },
+  "car": {
+    "width": 1000,
+    "height": 493,
+    "wheelTop": 53.22,
+    "wheelHeight": 46.78,
+    "lampX": 83.82,
+    "lampY": 58.11,
+    "flare": 30
+  },
+  "moto": {
+    "width": 800,
+    "height": 653,
+    "wheelTop": 45.75,
+    "wheelHeight": 54.25,
+    "lampX": 78.84,
+    "lampY": 31.59,
+    "flare": 40
+  },
+  "rider": {
+    "width": 520,
+    "height": 531,
+    "wheelTop": 56.68,
+    "wheelHeight": 43.32,
+    "lampX": 78.84,
+    "lampY": 45.38,
+    "flare": 40
+  }
+}

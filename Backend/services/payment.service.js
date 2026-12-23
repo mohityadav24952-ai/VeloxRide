@@ -1,85 +1,68 @@
-const axios = require('axios');
 const crypto = require('crypto');
-const rideModel = require('../models/ride.model');
-const { HttpError } = require('../utils/httpError');
+const db = require('../db');
+const { HttpError } = require('../utils/http');
 
-const RAZORPAY_API = 'https://api.razorpay.com/v1';
+const RAZORPAY_ORDERS = 'https://api.razorpay.com/v1/orders';
 
 const isConfigured = () => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+
+function requireConfigured() {
+    if (!isConfigured()) throw new HttpError(503, 'Card payments are not set up. Pay by UPI or cash.');
+}
 
 // Razorpay signs "<order_id>|<payment_id>" with the key secret (HMAC-SHA256).
 function isValidSignature(orderId, paymentId, signature, secret) {
     if (!orderId || !paymentId || !signature || !secret) return false;
 
-    const expected = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
-    return expected.length === signature.length
-        && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+    const expected = Buffer.from(
+        crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex')
+    );
+    const received = Buffer.from(signature);
+    return expected.length === received.length && crypto.timingSafeEqual(expected, received);
 }
 
-async function createOrder({ rideId, userId }) {
-    if (!isConfigured()) {
-        throw new HttpError(503, 'Online payments are not configured');
-    }
+async function createOrder(rideId, userId) {
+    requireConfigured();
+    const ride = await db.one(
+        `select id, fare from velox.rides
+         where id = $1 and user_id = $2 and status = 'ongoing' and payment_status = 'unpaid'`, [ rideId, userId ]
+    );
+    if (!ride) throw new HttpError(400, 'This ride cannot be paid online right now.');
 
-    const ride = await rideModel.findOne({ _id: rideId, user: userId });
-    if (!ride) {
-        throw new HttpError(404, 'Ride not found');
-    }
-    if (ride.status !== 'ongoing') {
-        throw new HttpError(400, 'You can pay online only during the ride');
-    }
-    if (ride.paymentStatus === 'paid') {
-        throw new HttpError(400, 'This ride is already paid');
-    }
-
+    const { RAZORPAY_KEY_ID: keyId, RAZORPAY_KEY_SECRET: secret } = process.env;
     let order;
     try {
-        const response = await axios.post(`${RAZORPAY_API}/orders`, {
-            amount: Math.round(ride.fare * 100), // paise
-            currency: 'INR',
-            receipt: ride._id.toString(),
-        }, {
-            auth: { username: process.env.RAZORPAY_KEY_ID, password: process.env.RAZORPAY_KEY_SECRET }
+        const response = await fetch(RAZORPAY_ORDERS, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString('base64')}`,
+            },
+            body: JSON.stringify({ amount: ride.fare * 100, currency: 'INR', receipt: ride.id }), // paise
+            signal: AbortSignal.timeout(10000),
         });
-        order = response.data;
+        order = await response.json();
+        if (!response.ok) throw new Error(order.error?.description || `status ${response.status}`);
     } catch (err) {
-        console.error('Razorpay order failed:', err.response?.data || err.message);
-        throw new HttpError(502, 'Could not create the payment order');
+        console.error('Razorpay order failed:', err.message);
+        throw new HttpError(502, 'Could not open the payment. Pay by UPI or cash instead.');
     }
 
-    ride.orderId = order.id;
-    await ride.save();
-
-    return {
-        orderId: order.id,
-        amount: order.amount,
-        currency: order.currency,
-        keyId: process.env.RAZORPAY_KEY_ID,
-    };
+    await db.rows('update velox.rides set order_id = $2 where id = $1', [ rideId, order.id ]);
+    return { orderId: order.id, amount: order.amount, currency: order.currency, keyId };
 }
 
 async function verifyPayment({ rideId, userId, orderId, paymentId, signature }) {
-    if (!isConfigured()) {
-        throw new HttpError(503, 'Online payments are not configured');
-    }
-
-    const ride = await rideModel.findOne({ _id: rideId, user: userId }).populate('captain');
-    if (!ride) {
-        throw new HttpError(404, 'Ride not found');
-    }
-    if (ride.orderId !== orderId) {
-        throw new HttpError(400, 'Order does not match this ride');
-    }
+    requireConfigured();
     if (!isValidSignature(orderId, paymentId, signature, process.env.RAZORPAY_KEY_SECRET)) {
-        throw new HttpError(400, 'Invalid payment signature');
+        throw new HttpError(400, 'The payment could not be verified.');
     }
-
-    ride.paymentID = paymentId;
-    ride.signature = signature;
-    ride.paymentStatus = 'paid';
-    ride.paymentMethod = 'online';
-    await ride.save();
-
+    const ride = await db.one(
+        `update velox.rides set payment_status = 'paid', payment_method = 'online', payment_id = $4
+         where id = $1 and user_id = $2 and order_id = $3 returning id, captain_id`,
+        [ rideId, userId, orderId, paymentId ]
+    );
+    if (!ride) throw new HttpError(400, 'This payment belongs to another ride.');
     return ride;
 }
 

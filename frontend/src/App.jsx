@@ -1,46 +1,55 @@
-import React from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import RequireRole from './components/RequireRole'
+import Loading from './components/Loading'
 import Start from './pages/Start'
-import UserLogin from './pages/UserLogin'
-import UserSignup from './pages/UserSignup'
-import Captainlogin from './pages/Captainlogin'
-import CaptainSignup from './pages/CaptainSignup'
-import Home from './pages/Home'
-import UserProtectWrapper from './pages/UserProtectWrapper'
-import UserLogout from './pages/UserLogout'
-import CaptainHome from './pages/CaptainHome'
-import CaptainProtectWrapper from './pages/CaptainProtectWrapper'
-import CaptainLogout from './pages/CaptainLogout'
-import Riding from './pages/Riding'
-import CaptainRiding from './pages/CaptainRiding'
-import RideHistory from './pages/RideHistory'
-import 'remixicon/fonts/remixicon.css'
+import Drive from './pages/Drive'
+import Login from './pages/Login'
+import Signup from './pages/Signup'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
+import NotFound from './pages/NotFound'
 
-const App = () => {
+// Loaded on demand, so the first page stays small
+const RiderHome = lazy(() => import('./pages/RiderHome'))
+const CaptainHome = lazy(() => import('./pages/CaptainHome'))
+const History = lazy(() => import('./pages/History'))
+const Admin = lazy(() => import('./pages/Admin'))
+const Track = lazy(() => import('./pages/Track'))
+const Profile = lazy(() => import('./pages/Profile'))
 
-  return (
-    <div>
-      <Routes>
-        <Route path='/' element={<Start />} />
+const guard = (role, Page) => <RequireRole role={role} key={role}><Page /></RequireRole>
 
-        {/* Rider */}
-        <Route path='/login' element={<UserLogin />} />
-        <Route path='/signup' element={<UserSignup />} />
-        <Route path='/home' element={<UserProtectWrapper><Home /></UserProtectWrapper>} />
-        <Route path='/riding' element={<UserProtectWrapper><Riding /></UserProtectWrapper>} />
-        <Route path='/history' element={<UserProtectWrapper><RideHistory role='user' /></UserProtectWrapper>} />
-        <Route path='/user/logout' element={<UserProtectWrapper><UserLogout /></UserProtectWrapper>} />
+const App = () => (
+  <Suspense fallback={<Loading />}>
+    <Routes>
+      <Route path='/' element={<Start />} />
 
-        {/* Captain */}
-        <Route path='/captain-login' element={<Captainlogin />} />
-        <Route path='/captain-signup' element={<CaptainSignup />} />
-        <Route path='/captain-home' element={<CaptainProtectWrapper><CaptainHome /></CaptainProtectWrapper>} />
-        <Route path='/captain-riding' element={<CaptainProtectWrapper><CaptainRiding /></CaptainProtectWrapper>} />
-        <Route path='/captain/history' element={<CaptainProtectWrapper><RideHistory role='captain' /></CaptainProtectWrapper>} />
-        <Route path='/captain/logout' element={<CaptainProtectWrapper><CaptainLogout /></CaptainProtectWrapper>} />
-      </Routes>
-    </div>
-  )
-}
+      <Route path='/drive' element={<Drive />} />
+
+      <Route path='/login' element={<Login role='user' key='user' />} />
+      <Route path='/signup' element={<Signup role='user' key='user' />} />
+      <Route path='/home' element={guard('user', RiderHome)} />
+      <Route path='/history' element={guard('user', History)} />
+      <Route path='/profile' element={guard('user', Profile)} />
+
+      <Route path='/captain-login' element={<Login role='captain' key='captain' />} />
+      <Route path='/captain-signup' element={<Signup role='captain' key='captain' />} />
+      <Route path='/captain-home' element={guard('captain', CaptainHome)} />
+      <Route path='/captain/history' element={guard('captain', History)} />
+      <Route path='/captain/profile' element={guard('captain', Profile)} />
+
+      <Route path='/forgot-password' element={<ForgotPassword />} />
+      <Route path='/reset-password' element={<ResetPassword />} />
+      <Route path='/t/:token' element={<Track />} />
+      <Route path='/admin' element={<Admin />} />
+
+      {/* Addresses from the first version of the app */}
+      <Route path='/riding' element={<Navigate to='/home' replace />} />
+      <Route path='/captain-riding' element={<Navigate to='/captain-home' replace />} />
+      <Route path='*' element={<NotFound />} />
+    </Routes>
+  </Suspense>
+)
 
 export default App

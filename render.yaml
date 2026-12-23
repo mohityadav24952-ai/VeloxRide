@@ -1,0 +1,36 @@
+# Render Blueprint: one free web service that runs the API and serves the website.
+# Dashboard > New > Blueprint > pick this repository. It asks for the values
+# marked `sync: false`; DATABASE_URL and ADMIN_PASSWORD matter, CLIENT_URL follows after Vercel.
+services:
+  - type: web
+    name: veloxride
+    runtime: node
+    plan: free
+    region: singapore # keep it next to the Supabase project (Singapore): every page asks the database
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DEMO_MODE
+        value: "true"
+      # Password for the dashboard at /admin, 10+ characters
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Address of the website on Vercel, such as https://veloxride.vercel.app
+      # Empty: this service serves the website itself
+      - key: CLIENT_URL
+        sync: false
+      # Optional: password-reset emails (Brevo free plan)
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # Optional: "Continue with Google" for riders
+      - key: GOOGLE_CLIENT_ID
+        sync: false

@@ -1,22 +1,21 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import '@fontsource-variable/overpass'
+import '@fontsource/rozha-one'
+import '@fontsource-variable/anek-devanagari/wdth.css'
+import 'remixicon/fonts/remixicon.css'
 import './index.css'
+import './utils/theme'
+import './utils/install'
 import App from './App.jsx'
-import { BrowserRouter } from 'react-router-dom';
-import UserContext from './context/UserContext.jsx';
-import CaptainContext from './context/CapatainContext.jsx';
-import SocketProvider from './context/SocketContext.jsx';
+
+navigator.serviceWorker?.register('/sw.js').catch(() => {}) // the site works without it
 
 createRoot(document.getElementById('root')).render(
-
-  <CaptainContext>
-    <UserContext>
-      <SocketProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </SocketProvider>
-    </UserContext>
-  </CaptainContext>
-
+  <StrictMode>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </StrictMode>
 )

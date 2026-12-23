@@ -1,28 +1,24 @@
 const express = require('express');
-const router = express.Router();
-const authMiddleware = require('../middlewares/auth.middleware');
-const mapController = require('../controllers/map.controller');
 const { query } = require('express-validator');
+const maps = require('../services/maps.service');
+const { authUser } = require('../middlewares/auth.middleware');
+const { handle, validate } = require('../utils/http');
 
-router.get('/get-coordinates',
-    query('address').isString().isLength({ min: 3 }),
-    authMiddleware.authUser,
-    mapController.getCoordinates
-);
+const router = express.Router();
+const lat = () => query('lat').isFloat({ min: -90, max: 90 }).withMessage('Invalid location.').toFloat();
+const lng = () => query('lng').isFloat({ min: -180, max: 180 }).withMessage('Invalid location.').toFloat();
 
-router.get('/get-distance-time',
-    query('origin').isString().isLength({ min: 3 }),
-    query('destination').isString().isLength({ min: 3 }),
-    authMiddleware.authUser,
-    mapController.getDistanceTime
-)
+router.get('/search', authUser,
+    validate(query('q').isString().trim().isLength({ min: 3, max: 120 }).withMessage('Type at least 3 letters.'),
+        lat().optional(), lng().optional()),
+    handle(async (req, res) => {
+        const { q, lat: nearLat, lng: nearLng } = req.query;
+        const near = nearLat !== undefined && nearLng !== undefined ? { lat: nearLat, lng: nearLng } : null;
+        res.json(await maps.searchPlaces(q, near));
+    }));
 
-router.get('/get-suggestions',
-    query('input').isString().isLength({ min: 3 }),
-    authMiddleware.authUser,
-    mapController.getAutoCompleteSuggestions
-)
-
-
+router.get('/reverse', authUser, validate(lat(), lng()), handle(async (req, res) => {
+    res.json(await maps.reverseGeocode(req.query));
+}));
 
 module.exports = router;

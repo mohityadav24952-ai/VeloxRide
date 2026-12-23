@@ -1,114 +1,73 @@
-const socketIo = require('socket.io');
-const jwt = require('jsonwebtoken');
-const userModel = require('./models/user.model');
-const captainModel = require('./models/captain.model');
-const rideModel = require('./models/ride.model');
-const blacklistTokenModel = require('./models/blacklistToken.model');
-const clientOrigins = require('./utils/clientOrigins');
+const { Server } = require('socket.io');
+const db = require('./db');
+const accounts = require('./services/account.service');
+const push = require('./services/push.service');
+const { clientOrigins } = require('./utils/config');
 
 let io;
 
-const modelFor = (userType) => (userType === 'captain' ? captainModel : userModel);
+// Each account has its own room, so every open tab or device gets the event.
+const room = (role, id) => `${role}:${id}`;
+// Also sends a notification to devices that asked for one. The device itself
+// stays quiet while the app is open in front of the person.
+function sendTo(role, id, event, data) {
+    io?.to(room(role, id)).emit(event, data);
+    if (id) push.send(role, id, event, data).catch(err => console.error('Notification failed:', err.message));
+}
 
-// Every connection must send { token, userType } in the handshake auth.
-// The socket id is saved on the account, so it is refreshed automatically
-// whenever the client reconnects.
+const setConnected = (id, connected) =>
+    db.rows('update velox.captains set connected = $2 where id = $1', [ id, connected ]);
+
 async function authenticate(socket, next) {
     try {
-        const { token, userType } = socket.handshake.auth || {};
-        if (!token || ![ 'user', 'captain' ].includes(userType)) {
-            return next(new Error('Unauthorized'));
-        }
+        const { token, role } = socket.handshake.auth;
+        const valid = typeof token === 'string' && [ 'user', 'captain' ].includes(role);
+        const session = valid && await accounts.authenticate(token, role);
+        if (!session) return next(new Error('Unauthorized'));
 
-        if (await blacklistTokenModel.exists({ token })) {
-            return next(new Error('Unauthorized'));
-        }
-
-        const { _id } = jwt.verify(token, process.env.JWT_SECRET);
-        const account = await modelFor(userType).findByIdAndUpdate(_id, { socketId: socket.id });
-        if (!account) {
-            return next(new Error('Unauthorized'));
-        }
-
-        socket.data.userId = account._id;
-        socket.data.userType = userType;
+        socket.data = { id: session.account.id, role };
         next();
-    } catch {
-        next(new Error('Unauthorized'));
+    } catch (err) {
+        console.error('Socket login failed:', err.message);
+        next(new Error('Server error'));
     }
+}
+
+const isPosition = p => Number.isFinite(p?.lat) && Math.abs(p.lat) <= 90
+    && Number.isFinite(p?.lng) && Math.abs(p.lng) <= 180;
+
+// Saves the captain's position and shares it with everyone on the current trip.
+async function updateLocation(captainId, position) {
+    if (!isPosition(position)) return;
+    const { lat, lng } = position;
+
+    await db.rows('update velox.captains set lat = $2, lng = $3, located_at = now() where id = $1', [ captainId, lat, lng ]);
+    const rides = await db.rows(
+        'select id, user_id from velox.rides where captain_id = $1 and status in (\'accepted\', \'ongoing\')', [ captainId ]
+    );
+    for (const ride of rides) sendTo('user', ride.user_id, 'captain-location', { rideId: ride.id, position: { lat, lng } });
 }
 
 function initializeSocket(server) {
-    io = socketIo(server, {
-        cors: {
-            origin: clientOrigins(),
-            methods: [ 'GET', 'POST' ]
-        }
-    });
-
+    io = new Server(server, { cors: { origin: clientOrigins() } });
     io.use(authenticate);
 
     io.on('connection', (socket) => {
-        const { userId, userType } = socket.data;
-        console.log(`Client connected: ${socket.id} (${userType} ${userId})`);
+        const { id, role } = socket.data;
+        const logError = err => console.error('Socket event failed:', err.message);
+        socket.join(room(role, id));
+        if (role !== 'captain') return;
 
-        socket.on('update-location-captain', async (data) => {
-            if (userType !== 'captain') return;
-
-            const { location } = data || {};
-            const isValid = location
-                && Number.isFinite(location.ltd) && Math.abs(location.ltd) <= 90
-                && Number.isFinite(location.lng) && Math.abs(location.lng) <= 180;
-
-            if (!isValid) {
-                return socket.emit('error', { message: 'Invalid location data' });
-            }
-
-            try {
-                await captainModel.updateOne({ _id: userId }, {
-                    location: {
-                        type: 'Point',
-                        coordinates: [ location.lng, location.ltd ] // GeoJSON order: [lng, lat]
-                    }
-                });
-
-                // Share the position with the rider of the captain's current ride
-                const activeRide = await rideModel.findOne({
-                    captain: userId,
-                    status: { $in: [ 'accepted', 'ongoing' ] }
-                }).populate('user', 'socketId');
-
-                if (activeRide?.user?.socketId) {
-                    io.to(activeRide.user.socketId).emit('captain-location', {
-                        rideId: activeRide._id,
-                        location: { lat: location.ltd, lng: location.lng }
-                    });
-                }
-            } catch (err) {
-                console.error('location update failed:', err.message);
-            }
-        });
-
-        socket.on('disconnect', async () => {
-            console.log(`Client disconnected: ${socket.id}`);
-            try {
-                // Only clear it if a newer connection hasn't replaced it already
-                await modelFor(userType).updateOne({ _id: userId, socketId: socket.id }, { $unset: { socketId: 1 } });
-            } catch (err) {
-                console.error('disconnect cleanup failed:', err.message);
-            }
+        setConnected(id, true).catch(logError);
+        socket.on('update-location', position => updateLocation(id, position).catch(logError));
+        socket.on('disconnect', () => {
+            // Another tab may still be open
+            if (!io.sockets.adapter.rooms.has(room(role, id))) setConnected(id, false).catch(logError);
         });
     });
 }
 
-const sendMessageToSocketId = (socketId, messageObject) => {
-    if (!socketId) return;
+// Used on logout: closes the live connections of that account.
+const disconnect = (role, id) => io?.in(room(role, id)).disconnectSockets(true);
 
-    if (io) {
-        io.to(socketId).emit(messageObject.event, messageObject.data);
-    } else {
-        console.log('Socket.io not initialized.');
-    }
-}
-
-module.exports = { initializeSocket, sendMessageToSocketId };
+module.exports = { initializeSocket, sendTo, disconnect, close: () => io?.close() };
