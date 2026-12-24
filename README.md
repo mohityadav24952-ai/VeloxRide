@@ -173,6 +173,6 @@ frontend/  src/pages, src/components, src/hooks, src/utils, src/data (Hindi, cit
 
 ## Acknowledgements
 
-Built on the open-source *uber-video* project by Ankur Prajapati and Sarthak Sharma. Map data © OpenStreetMap contributors; the glowing Dehradun map on the first page is drawn from the same data (ODbL), fetched once through the Overpass API.
+ Map data © OpenStreetMap contributors; the glowing Dehradun map on the first page is drawn from the same data (ODbL), fetched once through the Overpass API.
 
 Made by [Mohit Kumar Yadav](https://github.com/mohityadav24952-ai)
