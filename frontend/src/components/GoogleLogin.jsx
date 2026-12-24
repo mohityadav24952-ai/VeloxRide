@@ -57,7 +57,8 @@ const GoogleLogin = () => {
 
   return (
     <div className={ready ? 'mb-6 space-y-4' : ''}>
-      <div ref={box} />
+      {/* Google's frame is a light page: on a dark one the browser would paint it white */}
+      <div ref={box} className='[color-scheme:light]' />
       <Notice>{error}</Notice>
       {ready && (
         <p className='flex items-center gap-3 text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line'>{t('or with your email')}</p>

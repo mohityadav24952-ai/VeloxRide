@@ -33,7 +33,7 @@ const NotifyButton = ({ role, offer = false }) => {
     <div className='space-y-2'>
       <button type='button' className='btn btn-quiet' disabled={busy} onClick={toggle}>
         <i className={on ? 'ri-notification-off-line' : 'ri-notification-3-line'} aria-hidden='true' />
-        {on ? t('Turn off notifications') : t('Notify me when the app is closed')}
+        {on ? t('Turn off notifications') : busy ? t('Turning on. This can take up to a minute.') : t('Notify me when the app is closed')}
       </button>
       <Notice>{error}</Notice>
     </div>
