@@ -126,6 +126,8 @@ Push notifications need no key: the server creates its own pair on the first sta
 
 ## How a ride works
 
+The full design, with diagrams, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ```mermaid
 sequenceDiagram
     participant R as Rider
