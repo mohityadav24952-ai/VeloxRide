@@ -30,7 +30,7 @@ app.use(helmet({
             scriptSrc: [ "'self'", 'https://checkout.razorpay.com', 'https://accounts.google.com/gsi/client' ],
             styleSrc: [ "'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style' ], // Leaflet and React set inline styles
             imgSrc: [ "'self'", 'data:', 'https://tile.openstreetmap.org', 'https://*.razorpay.com' ],
-            connectSrc: [ "'self'", 'ws:', 'wss:', 'https://*.razorpay.com', 'https://accounts.google.com/gsi/' ],
+            connectSrc: [ "'self'", 'ws:', 'wss:', 'https://photon.komoot.io', 'https://*.razorpay.com', 'https://accounts.google.com/gsi/' ],
             frameSrc: [ 'https://*.razorpay.com', 'https://accounts.google.com/gsi/' ],
             upgradeInsecureRequests: process.env.RENDER ? [] : null,
         },

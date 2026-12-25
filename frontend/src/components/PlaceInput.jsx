@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
-import { api } from '../utils/api'
 import { splitAddress } from '../utils/format'
 import { t } from '../utils/i18n'
+import { searchPlaces } from '../utils/places'
 
 const MIN_LETTERS = 3
 const DEBOUNCE_MS = 350
@@ -30,13 +30,8 @@ const PlaceInput = ({ label, value, onChange, onFocus, near, onLocate, locating 
     if (!open || query.length < MIN_LETTERS) return
     const abort = new AbortController()
     const timer = setTimeout(async () => {
-      const params = new URLSearchParams({ q: query })
-      if (nearLat) {
-        params.set('lat', nearLat)
-        params.set('lng', nearLng)
-      }
       try {
-        const places = await api('user', 'GET', `/maps/search?${params}`, undefined, { signal: abort.signal })
+        const places = await searchPlaces(query, nearLat ? { lat: nearLat, lng: nearLng } : null, abort.signal)
         setResult({ query, places, error: '' })
         setActive(-1)
       } catch (err) {

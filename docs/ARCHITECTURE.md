@@ -84,6 +84,7 @@ flowchart LR
 | Size | Six pages load on demand; 3D models are images made beforehand |
 | Language | English text is the key; a lint step finds missing Hindi |
 | Offline | The service worker keeps the page and its files, never API answers |
+| Place names | The browser asks Photon directly, because it can refuse shared cloud servers; our server is the backup |
 
 ## 4. How it behaves
 

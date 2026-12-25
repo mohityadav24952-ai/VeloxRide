@@ -64,7 +64,7 @@ async function searchPlaces(input, near) {
     try {
         data = await getJson(`${photonUrl()}/api/?${params}`);
     } catch (err) {
-        console.error('Place search failed:', err.message);
+        console.error('Place search failed:', err.message, err.cause?.code || '');
         throw new HttpError(502, 'Place search is not responding. Try again in a moment.');
     }
 
@@ -88,7 +88,7 @@ async function reverseGeocode({ lat, lng }) {
             const data = await getJson(`${photonUrl()}/reverse?${params}`);
             address = data.features[ 0 ] && toPlace(data.features[ 0 ]).address;
         } catch (err) {
-            console.error('Reverse geocoding failed:', err.message);
+            console.error('Reverse geocoding failed:', err.message, err.cause?.code || '');
         }
         if (address) placeCache.set(key, address);
     }

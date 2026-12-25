@@ -18,6 +18,8 @@ async function page(request) {
   const cache = await caches.open(CACHE)
   const saved = await cache.match('/')
   const fresh = fetch(request).then(async response => {
+    // Data opened in a tab, such as /health, is not a page of the app
+    if (response.ok && !response.headers.get('content-type')?.includes('text/html')) return response
     // While a free server starts, its host answers with a page of its own. That is not the app.
     if (!response.ok || !(await response.clone().text()).includes('id="root"')) return saved || response
     await cache.put('/', response.clone())
