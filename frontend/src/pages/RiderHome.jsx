@@ -19,7 +19,6 @@ import useSocket from '../hooks/useSocket'
 import { api } from '../utils/api'
 import { VEHICLES, distanceBetween, formatDistance, formatDuration, fullName, rupees, splitAddress } from '../utils/format'
 import { t } from '../utils/i18n'
-import { nameOf } from '../utils/places'
 
 // ------------------------------------------------------------ before booking
 const MINUTE = 60 * 1000
@@ -119,7 +118,7 @@ const BookingForm = ({ trip, field, setTrip, setField, position, quote, error, p
   const useMyLocation = async () => {
     setLocating(true)
     try {
-      const place = await nameOf(position)
+      const place = await api('user', 'GET', `/maps/reverse?lat=${position.lat}&lng=${position.lng}`)
       setTrip(old => ({ ...old, pickup: place }))
     } catch {
       setTrip(old => ({ ...old, pickup: { ...position, address: t('My current location') } }))
@@ -417,7 +416,7 @@ const RiderHome = () => {
     const target = field
     setNotice(null)
     try {
-      const place = await nameOf(point)
+      const place = await api('user', 'GET', `/maps/reverse?lat=${point.lat}&lng=${point.lng}`)
       setTrip(old => ({ ...old, [target]: place }))
       if (target === 'pickup') setField('destination')
     } catch (err) {

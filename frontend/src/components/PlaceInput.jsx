@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
+import { api } from '../utils/api'
 import { splitAddress } from '../utils/format'
 import { t } from '../utils/i18n'
-import { searchPlaces } from '../utils/places'
 
 const MIN_LETTERS = 3
 const DEBOUNCE_MS = 350
@@ -30,8 +30,13 @@ const PlaceInput = ({ label, value, onChange, onFocus, near, onLocate, locating 
     if (!open || query.length < MIN_LETTERS) return
     const abort = new AbortController()
     const timer = setTimeout(async () => {
+      const params = new URLSearchParams({ q: query })
+      if (nearLat) {
+        params.set('lat', nearLat)
+        params.set('lng', nearLng)
+      }
       try {
-        const places = await searchPlaces(query, nearLat ? { lat: nearLat, lng: nearLng } : null, abort.signal)
+        const places = await api('user', 'GET', `/maps/search?${params}`, undefined, { signal: abort.signal })
         setResult({ query, places, error: '' })
         setActive(-1)
       } catch (err) {
@@ -48,6 +53,21 @@ const PlaceInput = ({ label, value, onChange, onFocus, near, onLocate, locating 
   const searching = result.query !== query
   const places = searching ? [] : result.places
 
+  // The list while typing knows the region; this looks in the whole country
+  const [asking, setAsking] = useState(false)
+  const searchAll = async () => {
+    setAsking(true)
+    try {
+      const found = await api('user', 'GET', `/maps/search-all?${new URLSearchParams({ q: query })}`)
+      setResult({ query, places: found, error: '', all: true })
+      setActive(-1)
+    } catch (err) {
+      setResult({ query, places: [], error: err.message, all: true })
+    } finally {
+      setAsking(false)
+    }
+  }
+
   const choose = place => {
     onChange(place)
     setText(place.address)
@@ -56,7 +76,12 @@ const PlaceInput = ({ label, value, onChange, onFocus, near, onLocate, locating 
 
   const onKeyDown = e => {
     if (e.key === 'Escape') setOpen(false)
-    if (!showList || !places.length) return
+    if (!showList) return
+    if (e.key === 'Enter' && !searching && !places.length && !result.all && !asking) {
+      e.preventDefault()
+      searchAll()
+    }
+    if (!places.length) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       const step = e.key === 'ArrowDown' ? 1 : -1
@@ -113,10 +138,16 @@ const PlaceInput = ({ label, value, onChange, onFocus, near, onLocate, locating 
           })}
           {!places.length && (
             <li className='px-3.5 pb-2 pt-2.5 text-muted'>
-              {searching ? t('Searching') : result.error || t('No match. Try a nearby landmark, or tap the map.')}
+              {searching || asking ? t('Searching') : result.error || t('No match. Try a nearby landmark, or tap the map.')}
             </li>
           )}
         </ul>
+      )}
+      {showList && !searching && !result.all && (
+        <button type='button' disabled={asking} onMouseDown={e => e.preventDefault()} onClick={searchAll}
+          className='mt-2 text-sm font-bold text-accent underline underline-offset-4 disabled:opacity-60'>
+          {asking ? t('Searching') : t('Search all of India')}
+        </button>
       )}
     </div>
   )

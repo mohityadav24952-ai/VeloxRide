@@ -1,11 +1,17 @@
 const { HttpError } = require('../utils/http');
 const ttlCache = require('../utils/ttlCache');
+const { siteUrl } = require('../utils/config');
+const knownPlaces = require('./places.service');
 
 // Free, key-less OpenStreetMap services:
-//  - Photon: place search and reverse geocoding
+//  - Photon: place search while typing, and names of points. It refuses many cloud hosts.
+//  - Nominatim: the same, but only when a person asks for it. Its rules forbid search
+//    while typing and more than one request a second.
 //  - OSRM: driving distance, time and the route line
-// Both are shared public servers meant for light use, so answers are cached.
+// All are shared public servers meant for light use, so answers are cached.
 const photonUrl = () => process.env.PHOTON_URL || 'https://photon.komoot.io';
+// NOMINATIM_URL=off stops using it
+const nominatimUrl = () => process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
 const osrmUrl = () => process.env.OSRM_URL || 'https://router.project-osrm.org';
 const country = () => process.env.MAPS_COUNTRY ?? 'IN';
 
@@ -20,13 +26,43 @@ const TRAFFIC_FACTOR = 1.5;
 const DETOUR_FACTOR = 1.35;
 const CITY_SPEED_MPS = 25 / 3.6;
 
-async function getJson(url) {
+async function getJson(url, patience = 8000) {
     const response = await fetch(url, {
-        headers: { 'User-Agent': process.env.MAPS_USER_AGENT || 'ride-app/1.0' },
-        signal: AbortSignal.timeout(8000),
+        headers: { 'User-Agent': process.env.MAPS_USER_AGENT || `ride-app/1.0 (+${siteUrl()})` },
+        signal: AbortSignal.timeout(patience),
     });
-    if (!response.ok) throw new Error(`${new URL(url).host} answered ${response.status}`);
+    if (!response.ok) throw Object.assign(new Error(`${new URL(url).host} answered ${response.status}`), { status: response.status });
     return response.json();
+}
+
+// Leaves a service alone after it failed: for an hour if it said no, else for a minute.
+function careful(name) {
+    let until = 0;
+    const ask = async (url, patience) => {
+        if (Date.now() < until) throw new Error(`${name} is resting`);
+        try {
+            return await getJson(url, patience);
+        } catch (err) {
+            until = Date.now() + ([ 401, 403, 429 ].includes(err.status) ? 60 : 1) * 60 * 1000;
+            console.error(`${name} failed:`, err.message, err.cause?.code || '');
+            throw err;
+        }
+    };
+    ask.reset = () => { until = 0; };
+    return ask;
+}
+const askPhoton = careful('Photon');
+const askNominatim = careful('Nominatim');
+
+// One request a second for the whole app
+let nextTurn = 0;
+async function nominatim(path, params) {
+    if (nominatimUrl() === 'off') throw new Error('Nominatim is off');
+    const turn = Math.max(Date.now(), nextTurn);
+    if (turn - Date.now() > 5000) throw new Error('Too many people are searching');
+    nextTurn = turn + 1100;
+    await new Promise(resolve => setTimeout(resolve, turn - Date.now()));
+    return askNominatim(`${nominatimUrl()}/${path}?${new URLSearchParams({ ...params, format: 'jsonv2', addressdetails: '1', 'accept-language': 'en' })}`);
 }
 
 // Straight-line distance in metres
@@ -48,6 +84,30 @@ function toPlace({ properties: p, geometry }) {
     };
 }
 
+// Nominatim result -> { address, lat, lng }
+function fromNominatim({ name, address: a = {}, lat, lon }) {
+    const parts = [ name, [ a.house_number, a.road ].filter(Boolean).join(' '), a.neighbourhood || a.hamlet, a.suburb || a.village, a.city || a.town, a.state ];
+    return { address: [ ...new Set(parts.filter(Boolean)) ].join(', '), lat: Number(lat), lng: Number(lon) };
+}
+
+const distinct = places => [ ...new Map(places.filter(p => p.address).map(p => [ p.address, p ])).values() ].slice(0, 6);
+
+// For the "search everywhere" button: one request for one press
+async function searchEverywhere(input) {
+    const q = input.trim().toLowerCase();
+    const cached = placeCache.get(`all:${q}`);
+    if (cached) return cached;
+    let found;
+    try {
+        found = await nominatim('search', { q, limit: '10', ...(country() && { countrycodes: country().toLowerCase() }) });
+    } catch {
+        throw new HttpError(502, 'Place search is not responding. Try again in a moment.');
+    }
+    const places = distinct(found.map(fromNominatim));
+    placeCache.set(`all:${q}`, places);
+    return places;
+}
+
 async function searchPlaces(input, near) {
     const params = new URLSearchParams({ q: input.trim(), limit: '12', lang: 'en' });
     if (near) {
@@ -62,18 +122,14 @@ async function searchPlaces(input, near) {
 
     let data;
     try {
-        data = await getJson(`${photonUrl()}/api/?${params}`);
-    } catch (err) {
-        console.error('Place search failed:', err.message, err.cause?.code || '');
-        throw new HttpError(502, 'Place search is not responding. Try again in a moment.');
+        data = await askPhoton(`${photonUrl()}/api/?${params}`, 3000);
+    } catch {
+        return knownPlaces.search(input, near);
     }
 
-    const seen = new Set();
-    const places = data.features
+    const places = distinct(data.features
         .filter(feature => !country() || feature.properties.countrycode === country())
-        .map(toPlace)
-        .filter(place => place.address && !seen.has(place.address) && seen.add(place.address))
-        .slice(0, 6);
+        .map(toPlace));
     placeCache.set(key, places);
     return places;
 }
@@ -85,15 +141,21 @@ async function reverseGeocode({ lat, lng }) {
 
     if (!address) {
         try {
-            const data = await getJson(`${photonUrl()}/reverse?${params}`);
+            const data = await askPhoton(`${photonUrl()}/reverse?${params}`, 3000);
             address = data.features[ 0 ] && toPlace(data.features[ 0 ]).address;
-        } catch (err) {
-            console.error('Reverse geocoding failed:', err.message, err.cause?.code || '');
+        } catch {
+            address = await nominatim('reverse', { lat: lat.toFixed(4), lon: lng.toFixed(4), zoom: '18' })
+                .then(place => {
+                    // Only a city says too little to find someone
+                    const a = place.address || {};
+                    const exact = place.name || a.road || a.neighbourhood || a.hamlet || a.suburb || a.village;
+                    return (!exact && knownPlaces.near(lat, lng)) || (place.lat && fromNominatim(place).address);
+                }).catch(() => '');
         }
         if (address) placeCache.set(key, address);
     }
     // The point itself is what matters, so a missing name is not an error.
-    return { address: address || `Pinned location (${lat.toFixed(4)}, ${lng.toFixed(4)})`, lat, lng };
+    return { address: address || knownPlaces.near(lat, lng) || `Pinned location (${lat.toFixed(4)}, ${lng.toFixed(4)})`, lat, lng };
 }
 
 // { distance: metres, duration: seconds, route: [[lat, lng], ...], estimated }
@@ -150,6 +212,6 @@ async function getTripRoute(pickup, destination) {
 }
 
 module.exports = {
-    distanceBetween, searchPlaces, reverseGeocode, getRoute, getTripRoute,
-    clearCaches: () => { placeCache.clear(); routeCache.clear(); },
+    distanceBetween, searchPlaces, searchEverywhere, reverseGeocode, getRoute, getTripRoute,
+    clearCaches: () => { placeCache.clear(); routeCache.clear(); askPhoton.reset(); askNominatim.reset(); },
 };

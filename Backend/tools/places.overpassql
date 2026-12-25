@@ -1,0 +1,19 @@
+[out:json][timeout:80][bbox:29.90,77.75,30.55,78.40];
+(
+ nwr["place"~"^(city|town|suburb|neighbourhood|quarter|locality|village|hamlet)$"]["name"];
+ nwr["railway"="station"]["name"];
+ nwr["public_transport"="station"]["name"];
+ nwr["landuse"~"^(railway|military)$"]["name"];
+ nwr["aeroway"="aerodrome"]["name"];
+ nwr["amenity"~"^(bus_station|college|university|hospital|marketplace|cinema|school|place_of_worship|courthouse|police|townhall|library|community_centre|clinic)$"]["name"];
+ nwr["shop"~"^(mall|supermarket|department_store)$"]["name"];
+ nwr["tourism"]["name"];
+ nwr["leisure"~"^(park|stadium|sports_centre|nature_reserve)$"]["name"];
+ nwr["office"~"^(government|company|it|research|educational_institution)$"]["name"];
+ nwr["historic"]["name"];
+ nwr["man_made"="tower"]["name"];
+ nwr["highway"="bus_stop"]["name"];
+ way["highway"~"^(trunk|primary|secondary|tertiary|residential)$"]["name"];
+ node["junction"]["name"];
+);
+out tags center qt;

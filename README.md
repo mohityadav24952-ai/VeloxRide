@@ -121,6 +121,7 @@ Free plan limits: Render sleeps after 15 minutes without traffic, and the next v
 | `CLIENT_URL` | With Vercel | Address of the website when another host serves it |
 | `DB_CA_CERT` | No | Supabase CA certificate, to verify the database's identity as well as encrypt |
 | `PHOTON_URL`, `OSRM_URL`, `MAPS_COUNTRY` | No | Use your own map servers or another country |
+| `NOMINATIM_URL` | No | Place search for all of India and names of tapped points. `off` stops using it |
 
 Push notifications need no key: the server creates its own pair on the first start and keeps it in the database.
 

@@ -17,6 +17,13 @@ router.get('/search', authUser,
         res.json(await maps.searchPlaces(q, near));
     }));
 
+// Only when the person presses the button, never while typing
+router.get('/search-all', authUser,
+    validate(query('q').isString().trim().isLength({ min: 3, max: 120 }).withMessage('Type at least 3 letters.')),
+    handle(async (req, res) => {
+        res.json(await maps.searchEverywhere(req.query.q));
+    }));
+
 router.get('/reverse', authUser, validate(lat(), lng()), handle(async (req, res) => {
     res.json(await maps.reverseGeocode(req.query));
 }));

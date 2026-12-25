@@ -70,3 +70,24 @@ test('demo positions are evenly spaced and end at the destination', () => {
     const points = pointsAlong([ [ 30, 78 ], [ 30, 78.01 ], [ 30, 78.04 ] ], 4);
     points.forEach((point, i) => assert.ok(Math.abs(point.lng - (78 + 0.01 * (i + 1))) < 1e-6));
 });
+
+test('when Photon refuses us, suggestions come from our own list and Photon is left alone', async () => {
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return { ok: false, status: 403 }; };
+    const near = { lat: 30.3, lng: 78 };
+    assert.match((await maps.searchPlaces('dehradun railway', near))[ 0 ].address, /^Dehradun Railway Station/);
+    assert.match((await maps.searchPlaces('fri', near))[ 0 ].address, /^Forest Research Institute/);
+    assert.match((await maps.searchPlaces('robbers cave', near))[ 0 ].address, /^Robber's Cave/);
+    assert.equal(calls, 1);
+    assert.deepEqual(await maps.searchPlaces('clock tower', { lat: 26.9, lng: 75.8 }), [], 'nothing from Dehradun in Jaipur');
+});
+
+test('a tapped point gets its name from Nominatim, or from the nearest known place', async () => {
+    const point = { lat: 30.2736, lng: 78.0048 };
+    globalThis.fetch = async url => (url.includes('photon') ? { ok: false, status: 403 }
+        : { ok: true, json: async () => ({ name: '', lat: '30.27', lon: '78', address: { hamlet: 'Ogalwala', city: 'Dehradun', state: 'Uttarakhand' } }) });
+    assert.deepEqual(await maps.reverseGeocode(point), { address: 'Ogalwala, Dehradun, Uttarakhand', ...point });
+    maps.clearCaches();
+    globalThis.fetch = async () => { throw new Error('offline'); };
+    assert.match((await maps.reverseGeocode(point)).address, /^Near /);
+});

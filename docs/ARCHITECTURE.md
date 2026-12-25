@@ -84,7 +84,6 @@ flowchart LR
 | Size | Six pages load on demand; 3D models are images made beforehand |
 | Language | English text is the key; a lint step finds missing Hindi |
 | Offline | The service worker keeps the page and its files, never API answers |
-| Place names | The browser asks Photon directly, because it can refuse shared cloud servers; our server is the backup |
 
 ## 4. How it behaves
 
@@ -289,13 +288,15 @@ erDiagram
 
 ## 6. Interfaces
 
+**Place names.** While someone types, the server asks Photon. Photon refuses many cloud hosts, so the server then searches its own list (`Backend/data/places.json`, from OpenStreetMap). "Search all of India" and the name of a tapped point use Nominatim, once for each press and at most once a second for the whole app, as its rules ask. A service that says no is left alone for an hour.
+
 **HTTP.** JSON with a Bearer token. Errors have a readable `message`.
 
 | Group | Paths |
 |---|---|
 | Accounts | `/users/*`, `/captains/*`: register, login, profile, password, reset, logout; captains also status and stats |
 | Rides | `/rides/fare`, `/rides`, `/rides/:id/` cancel, share, rate, accept, decline, start, end, captain-cancel, messages |
-| Maps | `/maps/search`, `/maps/reverse` |
+| Maps | `/maps/search`, `/maps/search-all`, `/maps/reverse` |
 | Payments | `/payments/create-order`, `/payments/verify` |
 | Notifications | `/push/key`, `/push/subscribe`, `/push/unsubscribe` |
 | Public | `/track/:token`, `/health`, `/config` |
@@ -328,7 +329,7 @@ erDiagram
 ```mermaid
 flowchart LR
   F([Something fails]) --> A[Route service down] --> A1[Estimate from straight line,<br/>marked as estimated]
-  F --> B[Place search down] --> B1[Clear message.<br/>Tapping the map still works]
+  F --> B[Photon refuses us] --> B1[Own list of 2,800 places<br/>around Dehradun]
   F --> C[Socket drops] --> C1[Reconnects, then asks the API<br/>for the current state]
   F --> D[Server restarts] --> D1[Rides are in the database.<br/>Dispatch starts again]
   F --> E[Server asleep] --> E1[Waiting screen, retry every 3 s,<br/>nobody is logged out]
