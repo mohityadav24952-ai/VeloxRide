@@ -365,7 +365,7 @@ flowchart LR
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Render | Optional |
 | `DEMO_MODE` | Render | `true` shows a demo captain |
 
-The files are ready and a clean build works. The live site has not been tested yet.
+The site is live at <https://velox-ride.vercel.app>, with the server at `https://veloxride.onrender.com`.
 
 ```mermaid
 flowchart LR
